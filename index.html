@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Bloc de Notas Colaborativo</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(135deg, #89f7fe, #66a6ff);
+      font-family: 'Segoe UI', sans-serif;
+    }
+    .contenedor {
+      background: #fff;
+      padding: 30px;
+      border-radius: 20px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+      text-align: center;
+      width: 600px;
+    }
+    h1 {
+      margin-bottom: 15px;
+      color: #333;
+    }
+    textarea {
+      width: 100%;
+      height: 250px;
+      font-size: 18px;
+      padding: 15px;
+      border: 2px solid #66a6ff;
+      border-radius: 12px;
+      resize: none;
+      outline: none;
+      transition: all 0.3s ease;
+    }
+    textarea:focus {
+      border-color: #89f7fe;
+      box-shadow: 0 0 12px rgba(102, 166, 255, 0.7);
+    }
+  </style>
+</head>
+<body>
+  <div class="contenedor">
+    <h1>📝 Bloc de Notas Colaborativo</h1>
+    <textarea id="editor" placeholder="Escribe aquí..."></textarea>
+  </div>
+
+  <script>
+    // 🔹 Tus credenciales de Supabase
+    const SUPABASE_URL = "https://xogozpqtdjxlowtwrsbg.supabase.co";
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhvZ296cHF0ZGp4bG93dHdyc2JnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg0MjE0MTIsImV4cCI6MjA3Mzk5NzQxMn0.pgK5AqXC5ElsnNjLLVg-NtgdMfpEk9A5hNSrHaAf_b4";
+
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const textarea = document.getElementById("editor");
+
+    // Cargar la última nota al inicio
+    async function cargarNota() {
+      let { data, error } = await supabase
+        .from("notes")
+        .select("content")
+        .order("id", { ascending: false })
+        .limit(1)
+        .single();
+
+      if (data) textarea.value = data.content;
+    }
+
+    // Guardar cambios en Supabase
+    async function guardarNota(contenido) {
+      await supabase.from("notes").insert({ content: contenido });
+    }
+
+    // Escuchar cambios en tiempo real
+    supabase
+      .channel("notes-channel")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "notes" },
+        (payload) => {
+          textarea.value = payload.new.content;
+        }
+      )
+      .subscribe();
+
+    // Evento al escribir
+    textarea.addEventListener("input", (e) => {
+      guardarNota(e.target.value);
+    });
+
+    // Cargar al abrir
+    cargarNota();
+  </script>
+</body>
+</html>
